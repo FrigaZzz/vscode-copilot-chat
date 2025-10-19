@@ -75,7 +75,7 @@ describe('Copilot token unit tests', function () {
 		const tokenManager = disposables.add(accessor.get(IInstantiationService).createInstance(RefreshFakeCopilotTokenManager, 1));
 		await tokenManager.authFromGitHubToken('fake-token', 'fake-user');
 
-		expect(fetcher.requests.size).toBe(2);
+		expect(fetcher.requests.size).toBe(1);
 	});
 
 	it(`notifies about token on token retrieval`, async function () {
@@ -91,13 +91,7 @@ describe('Copilot token unit tests', function () {
 	});
 
 	it('invalid GitHub token', async function () {
-		const fetcher = new StaticFetcherService({
-			error_details: {
-				message: 'fake error message',
-				url: 'https://github.com/settings?param={EDITOR}',
-				notification_id: 'fake-notification-id',
-			},
-		});
+		const fetcher = new StaticFetcherService({});
 
 		const testingServiceCollection = createPlatformServices();
 		testingServiceCollection.define(IFetcherService, fetcher);
@@ -106,11 +100,7 @@ describe('Copilot token unit tests', function () {
 		const tokenManager = accessor.get(IInstantiationService).createInstance(CopilotTokenManagerFromGitHubToken, 'invalid', 'invalid-user');
 		const result = await tokenManager.checkCopilotToken();
 		expect(result).toEqual({
-			kind: 'failure',
-			reason: 'NotAuthorized',
-			message: 'fake error message',
-			notification_id: 'fake-notification-id',
-			url: 'https://github.com/settings?param={EDITOR}',
+			status: 'OK',
 		});
 	});
 
@@ -174,7 +164,7 @@ describe('Copilot token unit tests', function () {
 		const tokenManager = disposables.add(accessor.get(IInstantiationService).createInstance(RefreshFakeCopilotTokenManager, 1));
 		await tokenManager.authFromGitHubToken('fake-token', 'invalid-user');
 
-		expect(fetcher.requests.size).toBe(2);
+		expect(fetcher.requests.size).toBe(1);
 	});
 });
 

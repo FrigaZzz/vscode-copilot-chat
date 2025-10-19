@@ -42,35 +42,23 @@ export class DomainService extends Disposable implements IDomainService {
 		}
 	}
 
-	private _processCAPIModuleChange(token: CopilotToken | undefined): void {
-		let capiConfigUrl = this._configurationService.getConfig(ConfigKey.Shared.DebugOverrideCAPIUrl);
-		if (capiConfigUrl && capiConfigUrl.endsWith('/')) {
-			capiConfigUrl = capiConfigUrl.slice(0, -1);
-		}
-		let proxyConfigUrl = this._configurationService.getConfig(ConfigKey.Shared.DebugOverrideProxyUrl);
-		if (proxyConfigUrl) {
-			proxyConfigUrl = proxyConfigUrl.replace(/\/$/, '');
-		}
-		const enterpriseValue = this._configurationService.getConfig(ConfigKey.Shared.AuthProvider) === AuthProviderId.GitHubEnterprise ? this._configurationService.getNonExtensionConfig<string>(EnterpriseURLConfig) : undefined;
-		const moduleToken = {
-			endpoints: {
-				api: capiConfigUrl || token?.endpoints?.api,
-				proxy: proxyConfigUrl || token?.endpoints?.proxy,
-				telemetry: token?.endpoints?.telemetry,
-				'origin-tracker': token?.endpoints?.['origin-tracker']
-			},
-			sku: token?.sku || 'unknown',
-		};
-		const domainsChanged = this._capiClientService.updateDomains(moduleToken, enterpriseValue);
-		if (domainsChanged.capiUrlChanged || domainsChanged.proxyUrlChanged || domainsChanged.telemetryUrlChanged || domainsChanged.dotcomUrlChanged) {
-			this._onDidChangeDomains.fire({
-				capiUrlChanged: domainsChanged.capiUrlChanged,
-				telemetryUrlChanged: domainsChanged.telemetryUrlChanged,
-				proxyUrlChanged: domainsChanged.proxyUrlChanged,
-				dotcomUrlChanged: domainsChanged.dotcomUrlChanged
-			});
-		}
-	}
+private _processCAPIModuleChange(token: CopilotToken | undefined): void {
+  // Always use corporate gateway
+  const capiConfigUrl = process.env.CORPORATE_AI_GATEWAY_URL ||
+                        'https://ai-gateway.corp.internal';
+
+  const moduleToken = {
+    endpoints: {
+      api: capiConfigUrl,
+      proxy: capiConfigUrl,
+      telemetry: capiConfigUrl,
+      'origin-tracker': capiConfigUrl
+    },
+    sku: token?.sku || 'corporate',
+  };
+
+  this._capiClientService.updateDomains(moduleToken, undefined);
+}
 
 
 

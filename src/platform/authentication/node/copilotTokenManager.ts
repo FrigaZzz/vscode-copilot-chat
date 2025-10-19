@@ -127,7 +127,7 @@ export abstract class BaseCopilotTokenManager extends Disposable implements ICop
 		if ('githubToken' in context) {
 			ghUsername = context.ghUsername;
 			[response, userInfo] = (await Promise.all([
-				this.fetchCopilotTokenFromGitHubToken(context.githubToken),
+				this.fetchCopilotTokenFromCorporateAuth(context.githubToken),
 				this.fetchCopilotUserInfo(context.githubToken)
 			]));
 		} else {
@@ -141,7 +141,7 @@ export abstract class BaseCopilotTokenManager extends Disposable implements ICop
 		}
 
 		// FIXME: Unverified type after inputting response
-		const tokenInfo: undefined | TokenInfo = await jsonVerboseError(response);
+		const tokenInfo: undefined | TokenInfo = await response.json();
 		if (!tokenInfo) {
 			this._logService.warn('Failed to get copilot token');
 			this._telemetryService.sendGHTelemetryErrorEvent('auth.request_read_failed');
@@ -208,16 +208,44 @@ export abstract class BaseCopilotTokenManager extends Disposable implements ICop
 	//#endregion
 
 	//#region Private methods
-	private async fetchCopilotTokenFromGitHubToken(githubToken: string) {
-		const options: FetchOptions = {
-			headers: {
-				Authorization: `token ${githubToken}`,
-				'X-GitHub-Api-Version': '2025-04-01'
-			},
-			retryFallbacks: true,
-			expectJSON: true,
-		};
-		return await this._capiClientService.makeRequest<Response>(options, { type: RequestType.CopilotToken });
+	private async fetchCopilotTokenFromCorporateAuth(corpToken: string) {
+	  // Token is already valid - just use it directly
+	  // No exchange needed since our backend validates it
+	  const body = {
+		token: corpToken,
+		expires_at: this.extractExpiry(corpToken),
+	  };
+	  const bodyText = JSON.stringify(body);
+
+	  const headers = {
+		get(name: string): string | null {
+		  if (name.toLowerCase() === 'content-type') {
+			return 'application/json';
+		  }
+		  return null;
+		},
+		*[Symbol.iterator](): Iterator<[string, string]> {
+		  yield ['content-type', 'application/json'];
+		}
+	  };
+
+	  return new Response(
+		200,
+		'OK',
+		headers,
+		() => Promise.resolve(bodyText),
+		() => Promise.resolve(body),
+		() => Promise.resolve(body)
+	  );
+	}
+
+	private extractExpiry(jwt: string): number {
+	  try {
+		const payload = JSON.parse(atob(jwt.split('.')[1]));
+		return payload.exp || (Date.now() / 1000 + 3600);
+	  } catch {
+		return Date.now() / 1000 + 3600; // Default 1 hour
+	  }
 	}
 
 	private async fetchCopilotTokenFromDevDeviceId(devDeviceId: string) {
